@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar/Header -->
+        <header class="app-header">
+            <div class="brand-section">
+                <div class="logo-wrapper">
+                    <i class="fa-solid fa-database database-icon"></i>
+                    <div class="logo-glow"></div>
+                </div>
+                <div>
+                    <h1>BigQuery</h1>
+                    <p class="subtitle">Release Notes Hub</p>
+                </div>
+            </div>
+
+            <!-- Dashboard Stats & Info -->
+            <div class="status-panel">
+                <div class="status-item">
+                    <span class="status-label">Last Checked</span>
+                    <span id="last-updated-time" class="status-value">-</span>
+                </div>
+                <button id="refresh-btn" class="btn btn-primary btn-refresh" title="Check for updates">
+                    <i class="fa-solid fa-rotate-right spinner-icon" id="refresh-spinner"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Search and Filter Bar -->
+        <section class="control-bar">
+            <div class="search-wrapper">
+                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                <input type="text" id="search-input" placeholder="Search release notes (e.g. Gemini, external tables)...">
+                <button id="clear-search-btn" class="clear-btn" style="display: none;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="filter-wrapper">
+                <span class="filter-label"><i class="fa-solid fa-filter"></i> Filter:</span>
+                <div class="filter-tags" id="filter-tags-container">
+                    <button class="filter-tag active" data-type="all">All</button>
+                    <button class="filter-tag" data-type="Feature">Features</button>
+                    <button class="filter-tag" data-type="Announcement">Announcements</button>
+                    <button class="filter-tag" data-type="Issue">Issues</button>
+                    <button class="filter-tag" data-type="Change">Changes</button>
+                    <button class="filter-tag" data-type="Deprecation">Deprecations</button>
+                    <button class="filter-tag" data-type="Update">Updates</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Timeline Section -->
+            <section class="timeline-section">
+                <div class="section-header">
+                    <h2><i class="fa-solid fa-timeline"></i> Timeline Feed</h2>
+                    <span id="results-count" class="badge-count">0 items</span>
+                </div>
+                
+                <!-- Loading State -->
+                <div class="loading-state" id="feed-loading">
+                    <div class="loading-ring"><div></div><div></div><div></div><div></div></div>
+                    <p>Loading the latest release notes from Google Cloud...</p>
+                </div>
+
+                <!-- Error State -->
+                <div class="error-state" id="feed-error" style="display: none;">
+                    <i class="fa-solid fa-triangle-exclamation error-icon"></i>
+                    <h3>Failed to load release notes</h3>
+                    <p id="error-text">Check your internet connection and try again.</p>
+                    <button id="retry-btn" class="btn btn-secondary"><i class="fa-solid fa-rotate-right"></i> Retry</button>
+                </div>
+
+                <!-- Empty State -->
+                <div class="empty-state" id="feed-empty" style="display: none;">
+                    <i class="fa-solid fa-inbox empty-icon"></i>
+                    <h3>No release notes match your criteria</h3>
+                    <p>Try clearing your search query or choosing another filter tag.</p>
+                    <button id="reset-filters-btn" class="btn btn-secondary">Reset Filters</button>
+                </div>
+
+                <!-- Timeline Container -->
+                <div class="timeline-container" id="notes-timeline">
+                    <!-- Notes populated by JavaScript -->
+                </div>
+            </section>
+
+            <!-- Tweet Composer Sidebar Section -->
+            <section class="tweet-section">
+                <!-- Mobile Drawer Overlay -->
+                <div class="drawer-overlay" id="drawer-overlay"></div>
+                
+                <div class="tweet-sidebar" id="tweet-composer-card">
+                    <!-- Composer Header -->
+                    <div class="composer-header">
+                        <h2><i class="fa-brands fa-x-twitter"></i> Tweet Composer</h2>
+                        <button id="close-drawer-btn" class="close-drawer-btn" title="Close Composer">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <!-- Selected Update State (Initially hidden) -->
+                    <div class="composer-body" id="composer-active" style="display: none;">
+                        <div class="selected-note-preview">
+                            <span class="preview-meta">Selected Update</span>
+                            <div class="preview-details">
+                                <span id="preview-date" class="preview-date">June 17, 2026</span>
+                                <span id="preview-badge" class="badge">Feature</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="label-wrapper">
+                                <label for="tweet-textarea">Edit Tweet Draft</label>
+                                <span class="character-counter" id="char-counter">0 / 280</span>
+                            </div>
+                            <textarea id="tweet-textarea" rows="8" placeholder="Draft your tweet here..."></textarea>
+                        </div>
+
+                        <div class="composer-actions">
+                            <button id="btn-shorten" class="btn btn-secondary btn-action" title="Automatically shorten content to fit character limit">
+                                <i class="fa-solid fa-compress"></i> Auto-Shorten
+                            </button>
+                            <button id="btn-copy" class="btn btn-secondary btn-action" title="Copy text to clipboard">
+                                <i class="fa-solid fa-copy"></i> Copy
+                            </button>
+                        </div>
+
+                        <div class="composer-footer">
+                            <a id="btn-tweet" href="#" target="_blank" class="btn btn-tweet-x">
+                                <i class="fa-brands fa-x-twitter"></i> Post on X
+                            </a>
+                            <p class="composer-tip"><i class="fa-solid fa-circle-info"></i> Clicking will open X with this pre-filled draft.</p>
+                        </div>
+                    </div>
+
+                    <!-- Empty State Placeholder (Initially visible) -->
+                    <div class="composer-empty" id="composer-empty-state">
+                        <div class="empty-bird-icon">
+                            <i class="fa-brands fa-x-twitter"></i>
+                            <div class="pulse-ring"></div>
+                        </div>
+                        <h3>Share BigQuery Updates</h3>
+                        <p>Click on any release note from the timeline feed to select it, customize a draft, and share it on X (Twitter).</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer-bar">
+            <p>BigQuery Release Notes Dashboard &copy; 2026 • Real-time Atom Feed Integration</p>
+        </footer>
+    </div>
+</body>
+</html>
